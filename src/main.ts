@@ -71,6 +71,10 @@ function displayName(file: StoredFile) {
   return separator === -1 ? file.name : file.name.slice(separator + 2)
 }
 
+function storagePath(file: StoredFile, userId: string) {
+  return `${userId}/${file.name}`
+}
+
 function fileSize(file: StoredFile) {
   const metadata = file.metadata
   if (metadata && typeof metadata === 'object' && 'size' in metadata) {
@@ -171,6 +175,7 @@ function render() {
     return
   }
 
+  const userId = state.user.id
   const visibleFiles = state.files.filter((file) => {
     const name = displayName(file)
     const matchesSearch = name.toLowerCase().includes(state.search.toLowerCase())
@@ -187,7 +192,7 @@ function render() {
         <td><div class="file-name-cell"><span class="file-icon ${category}">${iconFor(category)}</span><span class="file-name-text"><strong title="${escapeHtml(name)}">${escapeHtml(name)}</strong><small>${escapeHtml(category === 'other' ? 'File' : category.slice(0, -1))}</small></span></div></td>
         <td class="file-size">${formatBytes(fileSize(file))}</td>
         <td class="file-date">${date}</td>
-        <td><div class="row-actions"><button class="icon-button" data-action="download" data-key="${escapeHtml(file.name)}" aria-label="Download ${escapeHtml(name)}" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.75v11m0 0 4-4m-4 4-4-4M5 16v3.25h14V16"/></svg></button><button class="icon-button danger-hover" data-action="delete" data-key="${escapeHtml(file.name)}" data-name="${escapeHtml(name)}" aria-label="Delete ${escapeHtml(name)}" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 7h14.5m-9.5 0V4.75h4.5V7m-7.5 0 .75 12h9.5l.75-12M10 10.5v5m4-5v5"/></svg></button></div></td>
+        <td><div class="row-actions"><button class="icon-button" data-action="download" data-key="${escapeHtml(storagePath(file, userId))}" aria-label="Download ${escapeHtml(name)}" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.75v11m0 0 4-4m-4 4-4-4M5 16v3.25h14V16"/></svg></button><button class="icon-button danger-hover" data-action="delete" data-key="${escapeHtml(storagePath(file, userId))}" data-name="${escapeHtml(name)}" aria-label="Delete ${escapeHtml(name)}" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 7h14.5m-9.5 0V4.75h4.5V7m-7.5 0 .75 12h9.5l.75-12M10 10.5v5m4-5v5"/></svg></button></div></td>
       </tr>`
   }).join('')
 
@@ -327,7 +332,9 @@ async function uploadFiles(files: FileList | File[]) {
 
 async function downloadFile(key: string) {
   try {
-    const file = state.files.find((entry) => entry.name === key)
+    const userId = state.user?.id
+    if (!userId) throw new Error('Sign in again to download this file.')
+    const file = state.files.find((entry) => storagePath(entry, userId) === key)
     if (!file) throw new Error('This file is no longer in the list. Refresh and try again.')
     const { data, error } = await client().storage.from(BUCKET).createSignedUrl(key, 60, {
       download: displayName(file),
